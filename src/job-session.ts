@@ -48,6 +48,9 @@ export interface JobSession {
   hms: HmsAlert[];
   stopRequested: boolean;
   updatedAt: number;
+  /** Started by a bridge that never opens a session for a printer routine, so this is a
+   *  print. Absent in sessions saved by older bridges, which may be routines. */
+  print?: true;
 }
 
 /**
@@ -139,9 +142,14 @@ export class JobTracker {
     const key = snapshotJobKey(snap);
     const s = this.session;
     if (s) {
-      // A session that turns out to be a printer routine (started by an older bridge
-      // before routines were recognised): dropped, no print log.
-      if (snap.systemJob && (key == null || key === s.jobKey)) { this.endJob(); return {}; }
+      if (snap.systemJob && (key == null || key === s.jobKey)) {
+        // A routine right after a print: the printer still reports the print's ids, so
+        // the key matches. The print is over; report it.
+        if (s.print) return { ended: { session: s, outcome: inferOutcome(s), finishedAt: this.now(), seen: false } };
+        // A session an older bridge opened for the routine itself: dropped, no print log.
+        this.endJob();
+        return {};
+      }
       const sameJob = key == null || key === s.jobKey;
       if (sameJob) {
         this.absorb(s, snap);
@@ -177,6 +185,7 @@ export class JobTracker {
       hms: [],
       stopRequested: false,
       updatedAt: this.now(),
+      print: true,
     };
     this.absorb(started, snap);
     this.session = started;

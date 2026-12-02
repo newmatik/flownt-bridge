@@ -25,6 +25,17 @@ test('every push carries the contract version', async () => {
   assert.ok(be.calls.every(c => c.body.contract_version === CONTRACT_VERSION));
 });
 
+test('a job end that hangs in the outbox does not hold back status pushes', async () => {
+  const dir = tempDir(), be = new FakeBackend();
+  const send = be.send;
+  // The job end never gets an answer (e.g. a slow material lookup or a hanging backend).
+  be.send = async body => (body.event_type === 'job_complete' ? new Promise(() => {}) : send(body));
+  await runSteps([() => printing(), () => finished(), ...repeat(3, () => finished())],
+    { dir, backend: be, clock: new Clock(), flushWaitMs: 5 });
+  const statusAfterEnd = be.calls.filter(c => c.body.event_type === 'status_update' && c.body.printer_status === 'idle');
+  assert.ok(statusAfterEnd.length >= 3, `status pushes went on (${statusAfterEnd.length})`);
+});
+
 test('job end push fails → stored, resent exactly once after recovery', async () => {
   const dir = tempDir(), be = new FakeBackend();
   let fail = true;

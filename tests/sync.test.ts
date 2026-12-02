@@ -13,6 +13,7 @@ process.env.USERPROFILE = home;
 const { RemovalGuard, MIN_DURATION_MS } = await import('../src/link/removal-guard.js');
 const { addTombstone, pruneTombstones, takeTombstone, TOMBSTONE_TTL_MS } = await import('../src/link/tombstones.js');
 const { reconcile } = await import('../src/link/sync.js');
+const { handleAnnouncement, discoveredIp } = await import('../src/link/discovery.js');
 const { loadMultiConfig } = await import('../src/config.js');
 const { publicKeyPem } = await import('../src/link/keys.js');
 
@@ -251,4 +252,23 @@ test('without any cloud session nothing is looked up', async () => {
   const account = fakeAccount([]);
   assert.equal(await fillFromCloud(() => {}, { now: () => 0, sessionFor: () => account }), 0);
   assert.equal(account.calls, 0);
+});
+
+test('a LAN announcement never replaces a known printer address', () => {
+  seedConfig();
+  const { cb } = recorder();
+  const notify = (serial: string, location: string) => Buffer.from(
+    `NOTIFY * HTTP/1.1\r\nLocation: ${location}\r\nUSN: ${serial}\r\nDevModel.bambu.com: O1C2\r\n\r\n`);
+  // Someone on the LAN claims printer S1's serial from its own address.
+  handleAnnouncement(notify('S1', '10.0.0.66'), { address: '10.0.0.66' });
+  reconcile(response(PRINTERS), cb, new RemovalGuard(() => 0));
+  assert.equal(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f1')?.adapterUrl, '10.0.0.1');
+  // Without an address from Flownt the announcement fills it (first setup).
+  const fresh = { ...remote('f9', 'S9'), adapter_url: '' };
+  handleAnnouncement(notify('S9', '10.0.0.9'), { address: '10.0.0.9' });
+  reconcile(response([...PRINTERS, fresh]), cb, new RemovalGuard(() => 0));
+  assert.equal(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f9')?.adapterUrl, '10.0.0.9');
+  // An announcement for another host's address is ignored.
+  handleAnnouncement(notify('S8', '10.0.0.8'), { address: '10.0.0.66' });
+  assert.equal(discoveredIp('S8'), null);
 });

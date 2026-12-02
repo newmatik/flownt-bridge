@@ -45,7 +45,7 @@ export class Clock {
  */
 export async function runSteps(
   steps: Array<() => PrinterSnapshot | Promise<PrinterSnapshot>>,
-  opts: { dir: string; backend: FakeBackend; clock: Clock; printerId?: string; outbox?: Outbox; cloudSource?: BridgeDeps['cloudSource'] },
+  opts: { dir: string; backend: FakeBackend; clock: Clock; printerId?: string; outbox?: Outbox; cloudSource?: BridgeDeps['cloudSource']; flushWaitMs?: number },
 ): Promise<void> {
   let i = 0;
   const adapter: Adapter = { getSnapshot: async () => steps[Math.min(i++, steps.length - 1)]() };
@@ -55,5 +55,6 @@ export async function runSteps(
     send: opts.backend.send, outbox, sessions: new JobSessionStore(join(opts.dir, 'jobs')),
     now: opts.clock.now, sleep: opts.clock.sleep, currentConfig: () => cfg(opts.printerId),
     ...(opts.cloudSource ? { cloudSource: opts.cloudSource } : {}),
+    ...(opts.flushWaitMs !== undefined ? { flushWaitMs: opts.flushWaitMs } : {}),
   });
 }

@@ -57,6 +57,28 @@ export interface BridgeDeps {
   cloudSource?: (cfg: PrinterConfig) => CloudTaskSource | null;
   /** Current config of the printer (default: the one runBridge was started with). */
   currentConfig?: () => PrinterConfig;
+  /** How long a poll waits for the shared outbox before it pushes status (real time). */
+  flushWaitMs?: number;
+}
+
+/** A poll waits this long for job ends to go out first, then pushes status anyway. */
+const FLUSH_WAIT_MS = 3_000;
+
+/**
+ * Lets the shared outbox deliver job ends before this printer's status push, but never
+ * longer than `waitMs`: the outbox serves every printer, and one printer's slow material
+ * lookup (FTPS refetch, Bambu Cloud) must not freeze the live status of the others.
+ */
+async function flushBriefly(outbox: Outbox, waitMs: number): Promise<void> {
+  const flushing = outbox.flush();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cap = new Promise<void>(resolve => { timer = setTimeout(resolve, waitMs); timer.unref?.(); });
+  flushing.catch(e => console.warn('[outbox] flush failed:', (e as Error)?.message ?? e));
+  try {
+    await Promise.race([flushing, cap]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Fields every push carries: identity, version and the live printer state. */
@@ -385,7 +407,7 @@ export async function runBridge(
         }
       }
 
-      await outbox.flush();
+      await flushBriefly(outbox, deps.flushWaitMs ?? FLUSH_WAIT_MS);
       await pushStatus(cfg, snapshot, send);
       state.lastPushAt = new Date();
       state.error = null;

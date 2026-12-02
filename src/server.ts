@@ -1237,7 +1237,7 @@ export function createApp(callbacks: ServerCallbacks, options: AppOptions = {}) 
   // Requires `Authorization: Bearer <Flownt bridge token of that printer>` — the same
   // per-printer token the camera uses (printer_bridge_configs.auth_token in Flownt). The
   // token identifies the printer; printerId / flowntPrinterId, if sent, must match it.
-  // Calls without Origin (scripts) are only accepted from this computer.
+  // From another computer only with an allowed Origin; see the check below.
 
   app.use('/printer/command', apiCors('POST, OPTIONS'));
   app.post('/printer/command', async (req, res) => {
@@ -1245,8 +1245,12 @@ export function createApp(callbacks: ServerCallbacks, options: AppOptions = {}) 
     const { printerId, flowntPrinterId, ...cmd } = body;
     const printer = printerByToken(bearerToken(req));
     if (!printer) return res.status(401).json({ ok: false, code: 'unauthorized', error: 'Printer token required' });
-    if (req.headers.origin === undefined && !isLoopbackAddress(req.socket.remoteAddress)) {
-      return res.status(403).json({ ok: false, code: 'forbidden', error: 'Commands without Origin are only accepted from this computer' });
+    // The printer token is the credential. Origin is a browser header: apiCors refuses
+    // other websites, and a call from another machine must at least look like the Flownt
+    // app (an allowed Origin). That keeps plain scripts on the LAN out, but it is not
+    // authentication: a client holding the token can send any header.
+    if (!isLoopbackAddress(req.socket.remoteAddress) && !isAllowedOrigin(req.headers.origin)) {
+      return res.status(403).json({ ok: false, code: 'forbidden', error: 'From another computer, commands need an allowed Origin (the Flownt app)' });
     }
     if ((printerId && printerId !== printer.id)
       || (flowntPrinterId && printer.flowntPrinterId && flowntPrinterId !== printer.flowntPrinterId)) {

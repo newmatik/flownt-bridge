@@ -400,7 +400,10 @@ Browser        ←HTTP (Port 7432): Etiketten, Befehle, Kamera→ Bridge  → Dy
 ```
 
 Die Bridge baut alle Verbindungen zu Flownt selbst auf. Bambu-Drucker im LAN erkennt sie über
-ihre SSDP-Ankündigungen und übernimmt eine neue IP-Adresse automatisch.
+ihre SSDP-Ankündigungen. Eine Ankündigung ist nicht authentifiziert: Sie füllt nur eine Adresse,
+die Flownt noch nicht kennt, und ersetzt nie eine bekannte (sonst ginge der Zugangscode an jeden,
+der die Seriennummer ankündigt). Bekommt ein Drucker eine neue IP-Adresse, wird sie in Flownt
+geändert; die Bridge meldet den Unterschied im Log.
 
 ---
 

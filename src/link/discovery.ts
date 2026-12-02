@@ -16,17 +16,21 @@ function header(text: string, name: string): string | null {
   return m ? m[1].trim() : null;
 }
 
-function handle(msg: Buffer, rinfo: dgram.RemoteInfo): void {
+// Announcements are unauthenticated: anyone on the LAN can send one. They only report what
+// a device says about itself (its own address), and never replace a printer address that
+// is already known (see reconcile in sync.ts).
+export function handleAnnouncement(msg: Buffer, rinfo: Pick<dgram.RemoteInfo, 'address'>): void {
   const text = msg.toString('utf-8');
   if (!/bambu/i.test(text)) return;
   const serial = header(text, 'USN');
   if (!serial) return;
   const location = header(text, 'Location');
+  if (location && location !== rinfo.address) return; // announces another host's address
   devices.set(serial, {
     serial,
     model_code: header(text, 'DevModel.bambu.com'),
     name: header(text, 'DevName.bambu.com'),
-    ip: location && /^\d+\.\d+\.\d+\.\d+$/.test(location) ? location : rinfo.address,
+    ip: rinfo.address,
     vendor: 'bambu',
     seen_at: new Date().toISOString(),
   });
@@ -37,7 +41,7 @@ export function startDiscovery(): void {
   started = true;
   for (const port of [2021, 1990]) {
     const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-    sock.on('message', handle);
+    sock.on('message', handleAnnouncement);
     sock.on('error', (e) => {
       log.warn(`UDP ${port}: ${e.message} — LAN-Erkennung auf diesem Port aus`);
       sock.close();

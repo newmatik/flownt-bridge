@@ -82,10 +82,12 @@ test('printer routines (calibration after setup) are no print jobs', async () =>
   assert.deepEqual(tracker.observe(s, null), {});
   assert.equal(tracker.session, null);
 
-  // A session saved for the routine by an older bridge is dropped without a log.
+  // A session saved for the routine by an older bridge (no `print` mark) is dropped
+  // without a log.
   const store = new JobSessionStore(mkdtempSync(join(tmpdir(), 'flownt-jobs-')));
   const legacy = new JobTracker('p2', store, () => 1_000);
   assert.ok(legacy.observe({ ...s, systemJob: undefined }, null).started);
+  delete legacy.session!.print;
   assert.deepEqual(legacy.observe(s, null), {});
   assert.equal(legacy.session, null);
   assert.equal(new JobTracker('p2', store, () => 2_000).session, null, 'removed from disk too');
@@ -99,4 +101,13 @@ test('printer routines (calibration after setup) are no print jobs', async () =>
   const real = await a.getSnapshot();
   assert.equal(real.systemJob, false);
   assert.ok(tracker.observe(real, null).started);
+
+  // A routine that starts before the next poll sees the print's end, while the printer
+  // still reports the print's job key: the print is reported, not dropped.
+  const t = new JobTracker('p3', new JobSessionStore(mkdtempSync(join(tmpdir(), 'flownt-jobs-'))), () => 5_000);
+  assert.ok(t.observe({ ...real, progressPct: 100 }, null).started);
+  const ended = t.observe({ ...real, systemJob: true, printFile: 'auto_cali.gcode' }, null).ended;
+  assert.ok(ended, 'the print ends');
+  assert.equal(ended.outcome, 'completed');
+  assert.equal(ended.session.printFile, 'Oberschale');
 });

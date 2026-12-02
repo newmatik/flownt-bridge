@@ -84,6 +84,15 @@ export function parseCloudToken(json: string): PrinterConfig['bambuCloudToken'] 
   };
 }
 
+const movedWarned = new Set<string>();
+function warnMoved(serial: string, configured: string, announced: string): void {
+  const key = `${serial} ${announced}`;
+  if (movedWarned.has(key)) return;
+  movedWarned.add(key);
+  log.warn(`Drucker ${serial} meldet sich unter ${announced}, Flownt hat ${configured}. `
+    + 'Ist der Drucker umgezogen, die Adresse in Flownt ändern; sie wird nicht automatisch übernommen.');
+}
+
 /** Apply a sync response to the local config. Exported for tests. */
 export function reconcile(res: BridgeSyncResponse, cb: LinkCallbacks, guard: RemovalGuard = removalGuard): void {
   const cfg = loadMultiConfig();
@@ -95,8 +104,12 @@ export function reconcile(res: BridgeSyncResponse, cb: LinkCallbacks, guard: Rem
   const acks: string[] = [];
 
   for (const r of remote) {
-    // Bambu IPs come from DHCP: a fresh LAN announcement for the serial wins.
-    const url = (r.adapter_type === 'bambu' && discoveredIp(r.device_serial)) || r.adapter_url;
+    // A LAN announcement is unauthenticated, so it only fills a Bambu address Flownt
+    // doesn't have yet. It never replaces a known one: the printer would get its access
+    // code from whoever announced the serial. A moved printer is updated in Flownt.
+    const announced = r.adapter_type === 'bambu' ? discoveredIp(r.device_serial) : null;
+    const url = r.adapter_url || announced || '';
+    if (announced && r.adapter_url && announced !== r.adapter_url) warnMoved(r.device_serial, r.adapter_url, announced);
     const local = cfg.printers.find(p => p.flowntPrinterId === r.printer_id)
       ?? cfg.printers.find(p => p.flowntAuthToken === r.auth_token);
     if (local) {

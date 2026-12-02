@@ -196,13 +196,17 @@ export class AdminAuth {
     return f.count >= MAX_FAILS;
   }
 
+  private fail(remote: string): void {
+    const f = this.fails.get(remote) ?? { count: 0, since: this.now() };
+    f.count++;
+    this.fails.set(remote, f);
+  }
+
   /** Returns a new session id, or null for a wrong password. */
   login(password: string, remote: string): string | null {
     if (!this.password || this.locked(remote)) return null;
     if (!safeEqual(password, this.password)) {
-      const f = this.fails.get(remote) ?? { count: 0, since: this.now() };
-      f.count++;
-      this.fails.set(remote, f);
+      this.fail(remote);
       return null;
     }
     this.fails.delete(remote);
@@ -216,11 +220,20 @@ export class AdminAuth {
     if (id) this.sessions.delete(id);
   }
 
-  /** Valid session cookie, or `Authorization: Bearer <admin password>` for scripts. */
-  check(req: Pick<Request, 'headers'>): boolean {
+  /**
+   * Valid session cookie, or `Authorization: Bearer <admin password>` for scripts. A wrong
+   * Bearer password counts as a failed login, and a locked-out address can't use Bearer.
+   */
+  check(req: Pick<Request, 'headers'> & { socket?: { remoteAddress?: string } }): boolean {
     if (!this.password) return true;
     const bearer = bearerToken(req);
-    if (bearer && safeEqual(bearer, this.password)) return true;
+    if (bearer) {
+      const remote = req.socket?.remoteAddress ?? '';
+      if (!this.locked(remote)) {
+        if (safeEqual(bearer, this.password)) return true;
+        this.fail(remote);
+      }
+    }
     const id = parseCookies(req.headers.cookie)[this.cookieName];
     if (!id) return false;
     const expires = this.sessions.get(id);

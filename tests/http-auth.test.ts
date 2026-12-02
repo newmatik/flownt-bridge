@@ -65,3 +65,13 @@ test('safeEqual and admin sessions', () => {
   assert.equal(admin.login('pw-123456', '5.6.7.8'), null, 'locked out after repeated failures');
   assert.ok(new AdminAuth(undefined, 1).check({ headers: {} }), 'no password = open');
 });
+
+test('a wrong Bearer admin password counts as a failed login', () => {
+  const admin = new AdminAuth('pw-123456', 7432, () => 0);
+  const bearer = (pw: string, address: string) => ({ headers: { authorization: `Bearer ${pw}` }, socket: { remoteAddress: address } });
+  assert.ok(admin.check(bearer('pw-123456', '9.9.9.9')));
+  for (let i = 0; i < 10; i++) assert.ok(!admin.check(bearer(`guess-${i}`, '9.9.9.9')));
+  assert.ok(admin.locked('9.9.9.9'), 'guessing by Bearer locks the address');
+  assert.ok(!admin.check(bearer('pw-123456', '9.9.9.9')), 'no Bearer login while locked');
+  assert.ok(admin.check(bearer('pw-123456', '8.8.8.8')), 'other addresses are not affected');
+});
