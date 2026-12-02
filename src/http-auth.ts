@@ -228,9 +228,8 @@ export class AdminAuth {
 
   /**
    * Valid session cookie, or `Authorization: Bearer <admin password>` for scripts. A wrong
-   * Bearer password from another computer counts as a failed login, and a locked-out
-   * address can't use Bearer. This computer isn't counted (SSH tunnels and proxies share
-   * the loopback address), nor are printer tokens.
+   * Bearer password counts as a failed login, as in login(), and a locked-out address
+   * can't use Bearer. Printer tokens are not counted: they aren't password guesses.
    */
   check(req: Pick<Request, 'headers'> & { socket?: { remoteAddress?: string } }): boolean {
     if (!this.password) return true;
@@ -239,7 +238,7 @@ export class AdminAuth {
       const remote = req.socket?.remoteAddress ?? '';
       if (!this.locked(remote)) {
         if (safeEqual(bearer, this.password)) return true;
-        if (!isLoopbackAddress(remote) && !this.isOtherToken(bearer)) this.fail(remote);
+        if (!this.isOtherToken(bearer)) this.fail(remote);
       }
     }
     const id = parseCookies(req.headers.cookie)[this.cookieName];

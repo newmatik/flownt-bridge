@@ -72,7 +72,7 @@ const FLUSH_WAIT_MS = 3_000;
 async function flushBriefly(outbox: Outbox, waitMs: number): Promise<void> {
   const flushing = outbox.flush();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const cap = new Promise<void>(resolve => { timer = setTimeout(resolve, waitMs); timer.unref?.(); });
+  const cap = new Promise<void>(resolve => { timer = setTimeout(resolve, waitMs); });
   flushing.catch(e => console.warn('[outbox] flush failed:', (e as Error)?.message ?? e));
   try {
     await Promise.race([flushing, cap]);
@@ -213,6 +213,8 @@ export function buildTerminalBody(
   if (s.parsedFilamentWeights.length) {
     if (eventType === 'job_complete' || fraction != null) {
       body.filament_weights = slicerLines(s.parsedFilamentWeights, ctx, fraction, (t, m) => addEvent(cfg.id, t, m));
+    } else {
+      body.material_unknown = true; // failed, printed share unknown
     }
     return { body };
   }

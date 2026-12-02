@@ -176,6 +176,11 @@ test('terminal body defers a job without slicer weights; the enricher finds file
   const failed = buildTerminalBody(cfg(), snap, { ...end, session: unknownShare, outcome: 'failed' as const }, null, { canRefetch: true, hasCloud: true });
   assert.equal(failed.pending, undefined);
   assert.equal(failed.body.filament_weights?.[0].measureSource, 'ams_remain');
+  // Same with slicer weights: nothing booked, flagged for entry in Flownt.
+  const withWeights = { ...unknownShare, parsedFilamentWeights: [{ slot: 1, grams: 40, type: 'PETG', color: '#00FF00' }] };
+  const flagged = buildTerminalBody(cfg(), snap, { ...end, session: withWeights, outcome: 'failed' as const }, null, { canRefetch: true, hasCloud: true });
+  assert.equal(flagged.body.filament_weights, undefined);
+  assert.equal(flagged.body.material_unknown, true);
 
   // No file, no cloud: the lookup is exhausted.
   assert.equal(await materialEnricher({ getSnapshot: async () => snap }, cfg, () => null)({ ...deferred.pending, fileUnreadable: true }), 'exhausted');
