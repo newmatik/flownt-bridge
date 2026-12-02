@@ -210,18 +210,21 @@ export function buildTerminalBody(
   const fraction = eventType === 'job_failed' ? printedFraction(s) : null;
   if (eventType === 'job_failed' && fraction === 0) return { body }; // nothing printed
 
+  // The RFID remaining-% drop: the last resort after slicer weights, file and cloud.
+  const fallback = amsRemainLines(s.amsSlotsAtStart, jobSlots, s.amsStartProgressPct ?? 0);
   if (s.parsedFilamentWeights.length) {
     if (eventType === 'job_complete' || fraction != null) {
       body.filament_weights = slicerLines(s.parsedFilamentWeights, ctx, fraction, (t, m) => addEvent(cfg.id, t, m));
+    } else if (fallback.length) {
+      body.filament_weights = fallback; // failed, printed share unknown: the measured drop
     } else {
-      body.material_unknown = true; // failed, printed share unknown
+      body.material_unknown = true;
     }
     return { body };
   }
 
-  // No slicer weights yet. The RFID remaining-% drop is the last resort; the file (still
-  // on the SD card) and the cloud task history are tried first, from the outbox.
-  const fallback = amsRemainLines(s.amsSlotsAtStart, jobSlots, s.amsStartProgressPct ?? 0);
+  // No slicer weights yet: the file (still on the SD card) and the cloud task history are
+  // tried first, from the outbox.
   // Also for jobs the printer reports in its own storage: X1C reprints say /data/ while the
   // file is still on the SD card. The enricher marks the file unreadable after one miss.
   const canRefetch = lookup.canRefetch && !!s.printFile;

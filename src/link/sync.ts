@@ -113,7 +113,9 @@ export function reconcile(res: BridgeSyncResponse, cb: LinkCallbacks, guard: Rem
     const announced = bambu ? discoveredIp(r.device_serial) : null;
     // An address filled earlier stays until Flownt replaces it: a later announcement
     // could come from anyone claiming the serial.
-    const url = r.adapter_url || (bambu ? local?.adapterUrl : '') || announced || '';
+    const kept = bambu && local?.adapterType === 'bambu' && local.adapterSerial === r.device_serial
+      ? local.adapterUrl : '';
+    const url = r.adapter_url || kept || announced || '';
     if (announced && r.adapter_url && announced !== r.adapter_url) warnMoved(r.device_serial, r.adapter_url, announced);
     if (local) {
       const changed = local.name !== r.name || local.adapterType !== r.adapter_type || local.adapterUrl !== url

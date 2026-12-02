@@ -280,7 +280,13 @@ test('a LAN announcement never replaces a known printer address', () => {
   writeFileSync(path, JSON.stringify(saved));
   reconcile(response([...PRINTERS, fresh, { ...remote('f7', 'S7'), adapter_url: '' }]), cb, new RemovalGuard(() => 0));
   assert.equal(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f7')?.adapterUrl, '10.0.0.7');
-  // ... and a later announcement doesn't replace it either.
+  // A serial changed in Flownt doesn't keep the old printer's address.
+  reconcile(response([...PRINTERS, fresh, { ...remote('f7', 'S7'), device_serial: 'S6', adapter_url: '' }]), cb, new RemovalGuard(() => 0));
+  assert.equal(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f7')?.adapterUrl, '');
+  reconcile(response([...PRINTERS, fresh, { ...remote('f7', 'S7'), adapter_url: '' }]), cb, new RemovalGuard(() => 0));
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')),
+    printers: JSON.parse(readFileSync(path, 'utf8')).printers.map((p: { flowntPrinterId: string }) => (p.flowntPrinterId === 'f7' ? { ...p, adapterUrl: '10.0.0.7' } : p)) }));
+  // ... and a later announcement doesn't replace a kept address either.
   handleAnnouncement(notify('S7', '10.0.0.77'), { address: '10.0.0.77' });
   reconcile(response([...PRINTERS, fresh, { ...remote('f7', 'S7'), adapter_url: '' }]), cb, new RemovalGuard(() => 0));
   assert.equal(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f7')?.adapterUrl, '10.0.0.7');

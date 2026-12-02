@@ -176,9 +176,12 @@ test('terminal body defers a job without slicer weights; the enricher finds file
   const failed = buildTerminalBody(cfg(), snap, { ...end, session: unknownShare, outcome: 'failed' as const }, null, { canRefetch: true, hasCloud: true });
   assert.equal(failed.pending, undefined);
   assert.equal(failed.body.filament_weights?.[0].measureSource, 'ams_remain');
-  // Same with slicer weights: nothing booked, flagged for entry in Flownt.
+  // Same with slicer weights: the measured RFID drop, or flagged when there is none.
   const withWeights = { ...unknownShare, parsedFilamentWeights: [{ slot: 1, grams: 40, type: 'PETG', color: '#00FF00' }] };
-  const flagged = buildTerminalBody(cfg(), snap, { ...end, session: withWeights, outcome: 'failed' as const }, null, { canRefetch: true, hasCloud: true });
+  const measured = buildTerminalBody(cfg(), snap, { ...end, session: withWeights, outcome: 'failed' as const }, null, { canRefetch: true, hasCloud: true });
+  assert.equal(measured.body.filament_weights?.[0].measureSource, 'ams_remain');
+  const noDrop = { ...withWeights, amsSlotsAtStart: [] };
+  const flagged = buildTerminalBody(cfg(), snap, { ...end, session: noDrop, outcome: 'failed' as const }, null, { canRefetch: true, hasCloud: true });
   assert.equal(flagged.body.filament_weights, undefined);
   assert.equal(flagged.body.material_unknown, true);
 
