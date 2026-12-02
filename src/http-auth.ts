@@ -77,22 +77,32 @@ export function hostName(hostHeader: string | undefined): string | null {
  * A DNS-rebinding page reaches the bridge under an attacker-controlled public domain.
  * Only names that cannot be such a domain are answered: IP literals, localhost,
  * single-label LAN names, mDNS/private suffixes, this machine's host name and the names
- * listed in FLOWNT_BRIDGE_ALLOWED_HOSTS (plus the host of FLOWNT_PUBLIC_URL).
+ * listed in FLOWNT_BRIDGE_ALLOWED_HOSTS. Never the host of FLOWNT_PUBLIC_URL: that name is
+ * for the camera tunnel only (the caller lets /camera/ through), and through a tunnel on
+ * this computer every request looks local, so the setup UI must not answer under it.
  */
+/** The host name of FLOWNT_PUBLIC_URL, or null. */
+export function publicHostName(env: NodeJS.ProcessEnv = process.env): string | null {
+  try {
+    const url = env.FLOWNT_PUBLIC_URL?.trim();
+    return url ? hostName(new URL(url).host) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function hostPolicy(env: NodeJS.ProcessEnv = process.env) {
   const extra = new Set<string>();
   for (const h of (env.FLOWNT_BRIDGE_ALLOWED_HOSTS ?? '').split(',')) {
     const name = hostName(h);
     if (name) extra.add(name);
   }
-  try {
-    if (env.FLOWNT_PUBLIC_URL?.trim()) extra.add(new URL(env.FLOWNT_PUBLIC_URL.trim()).hostname.toLowerCase());
-  } catch { /* ignore an invalid URL here */ }
   const own = osHostname().toLowerCase();
   if (own) { extra.add(own); extra.add(own.split('.')[0]); }
+  const publicHost = publicHostName(env);
   return (hostHeader: string | undefined): boolean => {
     const name = hostName(hostHeader);
-    if (!name) return false;
+    if (!name || name === publicHost) return false;
     if (isIP(name)) return true;
     if (name === 'localhost' || name.endsWith('.localhost')) return true;
     if (!name.includes('.')) return true;

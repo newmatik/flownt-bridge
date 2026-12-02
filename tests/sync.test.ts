@@ -14,7 +14,7 @@ const { RemovalGuard, MIN_DURATION_MS } = await import('../src/link/removal-guar
 const { addTombstone, pruneTombstones, takeTombstone, TOMBSTONE_TTL_MS } = await import('../src/link/tombstones.js');
 const { reconcile } = await import('../src/link/sync.js');
 const { handleAnnouncement, discoveredIp } = await import('../src/link/discovery.js');
-const { loadMultiConfig } = await import('../src/config.js');
+const { loadMultiConfig, needsAddress } = await import('../src/config.js');
 const { publicKeyPem } = await import('../src/link/keys.js');
 
 test('guard: small removals apply at once, mass removals wait for 3 syncs over 5 minutes', () => {
@@ -283,6 +283,9 @@ test('a LAN announcement never replaces a known printer address', () => {
   // A serial changed in Flownt doesn't keep the old printer's address.
   reconcile(response([...PRINTERS, fresh, { ...remote('f7', 'S7'), device_serial: 'S6', adapter_url: '' }]), cb, new RemovalGuard(() => 0));
   assert.equal(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f7')?.adapterUrl, '');
+  // A printer left without an address is not started (it would connect to this computer).
+  assert.ok(needsAddress(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f7')!));
+  assert.ok(!needsAddress(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f1')!));
   reconcile(response([...PRINTERS, fresh, { ...remote('f7', 'S7'), adapter_url: '' }]), cb, new RemovalGuard(() => 0));
   writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')),
     printers: JSON.parse(readFileSync(path, 'utf8')).printers.map((p: { flowntPrinterId: string }) => (p.flowntPrinterId === 'f7' ? { ...p, adapterUrl: '10.0.0.7' } : p)) }));

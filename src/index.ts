@@ -1,5 +1,5 @@
 import open from 'open';
-import { loadMultiConfig, PrinterConfig, FLOWNT_EDGE_URL, needsAccessCode } from './config.js';
+import { loadMultiConfig, PrinterConfig, FLOWNT_EDGE_URL, needsAccessCode, needsAddress } from './config.js';
 import { MoonrakerAdapter } from './adapters/moonraker.js';
 import { PrusaLinkAdapter } from './adapters/prusa.js';
 import { BambuAdapter } from './adapters/bambu.js';
@@ -46,6 +46,9 @@ log.info(`v${BRIDGE_VERSION} startet…`);
 log.info(`Flownt backend: ${FLOWNT_EDGE_URL}`);
 
 function buildAdapter(cfg: PrinterConfig): Adapter {
+  if (needsAddress(cfg)) {
+    throw new Error(`[${cfg.name}] Adresse fehlt: IP in Flownt oder in der Bridge eintragen.`);
+  }
   if (cfg.adapterType === 'bambu') {
     if (!cfg.adapterSerial) throw new Error(`[${cfg.name}] Seriennummer fehlt in der Konfiguration.`);
     return new BambuAdapter(cfg.adapterUrl, cfg.adapterSerial, cfg.adapterApiKey, cfg.id);
@@ -83,6 +86,7 @@ function startPrinter(cfg: PrinterConfig): void {
     printerStates.set(cfg.id, state);
   }
   state.error = null;
+  state.adapter = null; // the old one was disposed above
   if (needsAccessCode(cfg)) {
     // Shown as "access code missing" in the web UI; started once a code is saved.
     state.running = false;

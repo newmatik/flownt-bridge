@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   AdminAuth, envAllowedOrigins, hostPolicy, isLoopbackAddress, isLoopbackBind, isSameOriginRequest,
-  normalizeOrigin, originPolicy, safeEqual,
+  normalizeOrigin, originPolicy, publicHostName, safeEqual,
 } from '../src/http-auth.js';
 
 test('origin policy: defaults, local dev, env (new + legacy var) and saved extras', () => {
@@ -27,8 +27,15 @@ test('origin policy: defaults, local dev, env (new + legacy var) and saved extra
 test('host policy blocks public names (DNS rebinding) but accepts local ones', () => {
   const ok = hostPolicy({ FLOWNT_BRIDGE_ALLOWED_HOSTS: 'bridge.example.com', FLOWNT_PUBLIC_URL: 'https://cam.example.org' });
   for (const h of ['localhost:7432', '127.0.0.1:7432', '[::1]:7432', '10.1.0.5', 'raspberrypi:7432', 'pi.local',
-    'printer.lan', 'bridge.example.com:443', 'cam.example.org']) assert.ok(ok(h), h);
+    'printer.lan', 'bridge.example.com:443']) assert.ok(ok(h), h);
   for (const h of ['evil.example.com:7432', 'localhost.evil.com', '', undefined]) assert.ok(!ok(h), String(h));
+  // The camera tunnel's public name only serves /camera/ (the server exempts that path).
+  assert.ok(!ok('cam.example.org'));
+  assert.ok(!ok('CAM.example.org:443'));
+  assert.equal(publicHostName({ FLOWNT_PUBLIC_URL: 'https://cam.example.org/base/' }), 'cam.example.org');
+  assert.equal(publicHostName({}), null);
+  // Even when the public name would pass as a LAN-style name or an IP.
+  assert.ok(!hostPolicy({ FLOWNT_PUBLIC_URL: 'https://203.0.113.7' })('203.0.113.7'));
 });
 
 test('loopback detection', () => {

@@ -74,7 +74,8 @@ Internet-Tunnel, keinen TURN-Dienst und kein Cloud-Video-Relay ein und macht ein
 LAN-IP nicht von außen erreichbar.
 
 Für einen eigenen Tunnel nur `/camera/` weiterleiten und die öffentliche Adresse in
-`FLOWNT_PUBLIC_URL` eintragen; die Bridge meldet sie an Flownt und erlaubt ihren Hostnamen.
+`FLOWNT_PUBLIC_URL` eintragen; die Bridge meldet sie an Flownt und antwortet unter ihrem
+Hostnamen nur auf `/camera/`.
 
 Die Setup-Oberfläche der Bridge ist eine lokale Verwaltungsoberfläche. Sie insgesamt im
 Internet zu veröffentlichen, gehört nicht zu dieser Kamera-Funktion.

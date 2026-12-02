@@ -172,3 +172,9 @@ export function newPrinterId(): string {
 export function needsAccessCode(p: PrinterConfig): boolean {
   return p.adapterType === 'bambu' && !p.adapterApiKey?.trim();
 }
+
+// Without an address the adapters would connect to an empty host, which is this computer:
+// a Bambu printer would send its access code to whatever listens on localhost:8883.
+export function needsAddress(p: PrinterConfig): boolean {
+  return !p.adapterUrl?.trim();
+}

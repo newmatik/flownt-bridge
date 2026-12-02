@@ -19,7 +19,7 @@ import { linkStatus } from './link/sync.js';
 import { CameraRelay } from './camera/relay.js';
 import { registerCameraRoutes } from './camera/routes.js';
 import {
-  AdminAuth, CSRF_FIELD, bearerToken, hostPolicy, isLoopbackAddress, isLoopbackBind,
+  AdminAuth, CSRF_FIELD, bearerToken, hostName, hostPolicy, isLoopbackAddress, isLoopbackBind, publicHostName,
   isSameOriginRequest, newSecret, normalizeOrigin, originPolicy, safeEqual,
 } from './http-auth.js';
 import { createLogger } from './logger.js';
@@ -1126,8 +1126,9 @@ export function createApp(callbacks: ServerCallbacks, options: AppOptions = {}) 
   app.use((req, res, next) => {
     if (req.path.startsWith('/camera/') || isAllowedHost(req.headers.host)) return next();
     log.warn(`Rejected request for unknown host "${req.headers.host ?? ''}" (${req.method} ${req.path})`);
-    res.status(403).type('text/plain').send(
-      'Host not allowed. If you reach the bridge under this name on purpose, add it to FLOWNT_BRIDGE_ALLOWED_HOSTS.');
+    res.status(403).type('text/plain').send(req.headers.host && hostName(req.headers.host) === publicHostName()
+      ? 'Under FLOWNT_PUBLIC_URL the bridge serves /camera/ only. Forward only /camera/ through the tunnel.'
+      : 'Host not allowed. If you reach the bridge under this name on purpose, add it to FLOWNT_BRIDGE_ALLOWED_HOSTS.');
   });
 
   app.use(express.urlencoded({ extended: true, limit: '200kb' }));

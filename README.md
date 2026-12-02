@@ -201,7 +201,7 @@ die Werte müssen in der Umgebung des Prozesses stehen, z. B. über systemd `Env
 | `FLOWNT_BRIDGE_ADMIN_PASSWORD` | – | Passwort für die Oberfläche (Login mit Sitzung, die 12 Stunden nach der letzten Nutzung abläuft). Skripte senden es als `Authorization: Bearer …`. **Pflicht, sobald die Bridge im LAN erreichbar ist** |
 | `FLOWNT_ALLOWED_ORIGINS` | – | Zusätzliche Browser-Origins, die die Bridge ansprechen dürfen (kommagetrennt, z. B. `https://flownt.example.com`). `FLOWNT_CAMERA_ORIGINS` gilt weiter als Alias |
 | `FLOWNT_BRIDGE_ALLOWED_HOSTS` | – | Zusätzliche Hostnamen, unter denen die Oberfläche aufgerufen werden darf (Schutz gegen DNS-Rebinding) |
-| `FLOWNT_PUBLIC_URL` | – | Öffentliche HTTPS-Adresse der Bridge, z. B. für einen Kamera-Tunnel. Wird bei jedem Abgleich an Flownt gemeldet; ihr Hostname ist automatisch erlaubt |
+| `FLOWNT_PUBLIC_URL` | – | Öffentliche HTTPS-Adresse der Bridge, z. B. für einen Kamera-Tunnel. Wird bei jedem Abgleich an Flownt gemeldet; unter ihrem Hostnamen antwortet die Bridge nur auf `/camera/` |
 | `FLOWNT_FFMPEG_PATH` | `ffmpeg` aus dem `PATH` | FFmpeg für RTSP-Kameras, siehe [CAMERA.md](CAMERA.md) |
 | `FLOWNT_PAIRING_CODE` | – | Koppelt die Bridge beim Start einmalig mit Flownt, solange sie noch nicht gekoppelt ist |
 | `FLOWNT_BRIDGE_NAME` | – | Name der Bridge bei der Kopplung über `FLOWNT_PAIRING_CODE` |
@@ -368,9 +368,9 @@ dazu `FLOWNT_ALLOWED_ORIGINS` und die Adressen unter **Einstellungen → Weitere
 
 **Erlaubte Hostnamen (Schutz gegen DNS-Rebinding):** IP-Adressen, `localhost` und
 `*.localhost`, einteilige Namen, Namen auf `.local`, `.lan`, `.internal` und `.home.arpa`, der
-Hostname dieses Rechners, die Namen aus `FLOWNT_BRIDGE_ALLOWED_HOSTS` und der Hostname von
-`FLOWNT_PUBLIC_URL`. Andere Hostnamen werden abgewiesen. Ausgenommen ist `/camera/`, das per
-Token geschützt ist.
+Hostname dieses Rechners und die Namen aus `FLOWNT_BRIDGE_ALLOWED_HOSTS`. Andere Hostnamen
+werden abgewiesen, auch der Hostname von `FLOWNT_PUBLIC_URL`. Ausgenommen ist `/camera/`, das per
+Token geschützt ist: nur dieser Pfad antwortet unter der öffentlichen Adresse.
 
 Ein Reverse Proxy oder Tunnel auf demselben Rechner (cloudflared, nginx) lässt jede
 weitergeleitete Anfrage so aussehen, als käme sie von diesem Rechner. Darüber nur `/camera/`
