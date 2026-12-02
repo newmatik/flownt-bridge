@@ -1111,7 +1111,9 @@ const API_PATHS = new Set(['/api/version', '/printer/command', '/dymo/print', '/
 export function createApp(callbacks: ServerCallbacks, options: AppOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
-  const admin = new AdminAuth(options.adminPassword || undefined, options.port ?? PORT);
+  const admin = new AdminAuth(
+    options.adminPassword || undefined, options.port ?? PORT, undefined, t => !!printerByToken(t),
+  );
   adminEnabled = admin.enabled;
   csrfToken = newSecret();
   const isAllowedOrigin = originPolicy(() => loadMultiConfig().allowedOrigins ?? []);

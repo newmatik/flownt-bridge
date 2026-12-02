@@ -103,6 +103,12 @@ function inferOutcome(s: JobSession): JobOutcomeValue {
   return (s.lastProgressPct ?? 0) >= 99 ? 'completed' : 'failed';
 }
 
+/** A job whose end the bridge didn't see: a stop requested through the bridge counts. */
+function unseenOutcome(s: JobSession): JobOutcomeValue {
+  const inferred = inferOutcome(s);
+  return inferred === 'failed' && s.stopRequested ? 'cancelled' : inferred;
+}
+
 function outcomeOf(snap: PrinterSnapshot, s: JobSession): JobOutcomeValue {
   if (snap.jobResult === 'completed' || snap.jobState === 'finished') return 'completed';
   if (snap.jobResult === 'aborted') return 'cancelled';
@@ -145,7 +151,7 @@ export class JobTracker {
       if (snap.systemJob && (key == null || key === s.jobKey)) {
         // A routine right after a print: the printer still reports the print's ids, so
         // the key matches. The print is over; report it.
-        if (s.print) return { ended: { session: s, outcome: inferOutcome(s), finishedAt: this.now(), seen: false } };
+        if (s.print) return { ended: { session: s, outcome: unseenOutcome(s), finishedAt: this.now(), seen: false } };
         // A session an older bridge opened for the routine itself: dropped, no print log.
         this.endJob();
         return {};
@@ -157,7 +163,7 @@ export class JobTracker {
         return { ended: { session: s, outcome: outcomeOf(snap, s), finishedAt: this.now(), seen: true } };
       }
       // Another job is on the printer: ours ended while we were not looking.
-      return { ended: { session: s, outcome: inferOutcome(s), finishedAt: this.now(), seen: false } };
+      return { ended: { session: s, outcome: unseenOutcome(s), finishedAt: this.now(), seen: false } };
     }
     // Calibration and other printer routines are not prints.
     if (!isActive(snap) || key == null || snap.systemJob) return {};

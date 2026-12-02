@@ -182,7 +182,13 @@ export class AdminAuth {
   private sessions = new Map<string, number>();
   private fails = new Map<string, { count: number; since: number }>();
 
-  constructor(private readonly password: string | undefined, port: number, private readonly now = () => Date.now()) {
+  constructor(
+    private readonly password: string | undefined,
+    port: number,
+    private readonly now = () => Date.now(),
+    /** Tokens that are valid elsewhere (printer tokens): not a password guess. */
+    private readonly isOtherToken: (token: string) => boolean = () => false,
+  ) {
     this.cookieName = `flownt_bridge_session_${port}`;
   }
 
@@ -222,7 +228,9 @@ export class AdminAuth {
 
   /**
    * Valid session cookie, or `Authorization: Bearer <admin password>` for scripts. A wrong
-   * Bearer password counts as a failed login, and a locked-out address can't use Bearer.
+   * Bearer password from another computer counts as a failed login, and a locked-out
+   * address can't use Bearer. This computer isn't counted (SSH tunnels and proxies share
+   * the loopback address), nor are printer tokens.
    */
   check(req: Pick<Request, 'headers'> & { socket?: { remoteAddress?: string } }): boolean {
     if (!this.password) return true;
@@ -231,7 +239,7 @@ export class AdminAuth {
       const remote = req.socket?.remoteAddress ?? '';
       if (!this.locked(remote)) {
         if (safeEqual(bearer, this.password)) return true;
-        this.fail(remote);
+        if (!isLoopbackAddress(remote) && !this.isOtherToken(bearer)) this.fail(remote);
       }
     }
     const id = parseCookies(req.headers.cookie)[this.cookieName];

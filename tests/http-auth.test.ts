@@ -75,3 +75,15 @@ test('a wrong Bearer admin password counts as a failed login', () => {
   assert.ok(!admin.check(bearer('pw-123456', '9.9.9.9')), 'no Bearer login while locked');
   assert.ok(admin.check(bearer('pw-123456', '8.8.8.8')), 'other addresses are not affected');
 });
+
+test('printer tokens and this computer never lock the admin login', () => {
+  const admin = new AdminAuth('pw-123456', 7432, () => 0, t => t === 'printer-token');
+  const bearer = (pw: string, address: string) => ({ headers: { authorization: `Bearer ${pw}` }, socket: { remoteAddress: address } });
+  for (let i = 0; i < 20; i++) {
+    assert.ok(!admin.check(bearer('printer-token', '9.9.9.9')));
+    assert.ok(!admin.check(bearer(`stale-${i}`, '127.0.0.1')));
+  }
+  assert.ok(!admin.locked('9.9.9.9'), 'a printer token is not a guess');
+  assert.ok(!admin.locked('127.0.0.1'), 'tunnels and proxies share loopback');
+  assert.ok(admin.check(bearer('pw-123456', '127.0.0.1')));
+});

@@ -110,4 +110,11 @@ test('printer routines (calibration after setup) are no print jobs', async () =>
   assert.ok(ended, 'the print ends');
   assert.equal(ended.outcome, 'completed');
   assert.equal(ended.session.printFile, 'Oberschale');
+
+  // Stopped through the bridge, then a routine before the next poll: cancelled, not failed.
+  const u = new JobTracker('p4', new JobSessionStore(mkdtempSync(join(tmpdir(), 'flownt-jobs-'))), () => 5_000);
+  assert.ok(u.observe({ ...real, progressPct: 40 }, null).started);
+  u.observe({ ...real, progressPct: 40, stopRequested: true }, null);
+  const stopped = u.observe({ ...real, systemJob: true, printFile: 'auto_cali.gcode' }, null).ended;
+  assert.equal(stopped?.outcome, 'cancelled');
 });

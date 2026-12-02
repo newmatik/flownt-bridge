@@ -223,7 +223,9 @@ export function buildTerminalBody(
   // Also for jobs the printer reports in its own storage: X1C reprints say /data/ while the
   // file is still on the SD card. The enricher marks the file unreadable after one miss.
   const canRefetch = lookup.canRefetch && !!s.printFile;
-  if (canRefetch || (lookup.hasCloud && !!cfg.adapterSerial)) {
+  // A failed job with an unknown printed share can't use the whole job's weight.
+  const shareKnown = eventType === 'job_complete' || fraction != null;
+  if (shareKnown && (canRefetch || (lookup.hasCloud && !!cfg.adapterSerial))) {
     const ids = s.jobIds ? [s.jobIds.taskId, s.jobIds.subtaskId, s.jobIds.jobId].filter((x): x is string => !!x) : [];
     return {
       body,

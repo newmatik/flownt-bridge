@@ -107,11 +107,13 @@ export function reconcile(res: BridgeSyncResponse, cb: LinkCallbacks, guard: Rem
     // A LAN announcement is unauthenticated, so it only fills a Bambu address Flownt
     // doesn't have yet. It never replaces a known one: the printer would get its access
     // code from whoever announced the serial. A moved printer is updated in Flownt.
-    const announced = r.adapter_type === 'bambu' ? discoveredIp(r.device_serial) : null;
-    const url = r.adapter_url || announced || '';
-    if (announced && r.adapter_url && announced !== r.adapter_url) warnMoved(r.device_serial, r.adapter_url, announced);
     const local = cfg.printers.find(p => p.flowntPrinterId === r.printer_id)
       ?? cfg.printers.find(p => p.flowntAuthToken === r.auth_token);
+    const bambu = r.adapter_type === 'bambu';
+    const announced = bambu ? discoveredIp(r.device_serial) : null;
+    // An address filled earlier stays until a new announcement or Flownt replaces it.
+    const url = r.adapter_url || announced || (bambu ? local?.adapterUrl : '') || '';
+    if (announced && r.adapter_url && announced !== r.adapter_url) warnMoved(r.device_serial, r.adapter_url, announced);
     if (local) {
       const changed = local.name !== r.name || local.adapterType !== r.adapter_type || local.adapterUrl !== url
         || local.adapterSerial !== r.device_serial || local.flowntAuthToken !== r.auth_token

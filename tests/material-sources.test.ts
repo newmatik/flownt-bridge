@@ -170,6 +170,13 @@ test('terminal body defers a job without slicer weights; the enricher finds file
   assert.deepEqual(deferred.pending.jobIds, ['5538']);
   assert.equal(deferred.pending.fallback[0].grams, 150);
 
+  // A failed job whose printed share is unknown isn't deferred: the whole job's weight
+  // would be booked for an aborted print.
+  const unknownShare = { ...session, lastProgressPct: null };
+  const failed = buildTerminalBody(cfg(), snap, { ...end, session: unknownShare, outcome: 'failed' as const }, null, { canRefetch: true, hasCloud: true });
+  assert.equal(failed.pending, undefined);
+  assert.equal(failed.body.filament_weights?.[0].measureSource, 'ams_remain');
+
   // No file, no cloud: the lookup is exhausted.
   assert.equal(await materialEnricher({ getSnapshot: async () => snap }, cfg, () => null)({ ...deferred.pending, fileUnreadable: true }), 'exhausted');
 

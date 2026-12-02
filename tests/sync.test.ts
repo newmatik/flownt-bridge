@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { constants, createCipheriv, publicEncrypt, randomBytes } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BridgeSyncResponse, LinkedPrinterConfig } from '../src/contract.js';
@@ -271,4 +271,13 @@ test('a LAN announcement never replaces a known printer address', () => {
   // An announcement for another host's address is ignored.
   handleAnnouncement(notify('S8', '10.0.0.8'), { address: '10.0.0.66' });
   assert.equal(discoveredIp('S8'), null);
+  // A filled address stays when no announcement is cached (restart, or aged out).
+  const path = join(home, '.flownt-bridge', 'config.json');
+  const saved = JSON.parse(readFileSync(path, 'utf8'));
+  saved.printers.push({ ...saved.printers.find((p: { flowntPrinterId: string }) => p.flowntPrinterId === 'f9'),
+    id: 'local-7', name: remote('f7', 'S7').name, flowntPrinterId: 'f7', flowntAuthToken: remote('f7', 'S7').auth_token,
+    adapterSerial: 'S7', adapterUrl: '10.0.0.7' });
+  writeFileSync(path, JSON.stringify(saved));
+  reconcile(response([...PRINTERS, fresh, { ...remote('f7', 'S7'), adapter_url: '' }]), cb, new RemovalGuard(() => 0));
+  assert.equal(loadMultiConfig().printers.find(p => p.flowntPrinterId === 'f7')?.adapterUrl, '10.0.0.7');
 });
